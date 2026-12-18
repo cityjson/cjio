@@ -188,6 +188,33 @@ class TestCityJSON:
         cm = copy.deepcopy(delft)
         _ = cm.export2stl(sloppy=True)
 
+    @pytest.mark.parametrize("sloppy", [True, False])
+    def test_export_to_stl_skips_collapsed_face(self, sloppy):
+        data = {
+            "type": "CityJSON",
+            "version": "2.0",
+            "CityObjects": {
+                "id": {
+                    "type": "Building",
+                    "geometry": [
+                        {
+                            "type": "MultiSurface",
+                            "lod": "2.2",
+                            "boundaries": [
+                                [[0, 1, 2, 3], [0, 1]],
+                                [[0, 1, 2]],
+                            ],
+                        }
+                    ],
+                }
+            },
+            "vertices": [[0, 0, 0], [1, 0, 0], [1, 1, 0], [0, 1, 0]],
+        }
+        cm = cityjson.CityJSON(j=data)
+        stl = cm.export2stl(sloppy=sloppy).getvalue()
+        assert stl.count("facet normal") == 1
+        assert "facet normal 0.000000 0.000000 1.000000" in stl
+
     def test_triangulate(self, materials):
         cm = materials
         cm.triangulate(sloppy=False)

@@ -36,9 +36,11 @@ def get_normal_newell(poly):
     """
     n = np.array([0.0, 0.0, 0.0], dtype=np.float64)
 
+    for p in poly:
+        if len(p) < 3:  # -- a collapsed ring cannot have a valid normal
+            return (n, False)
+
     for i, p in enumerate(poly):
-        if len(p) < 3:  # -- if it does not have 3 points then skip
-            continue
         ne = i + 1
         if ne == len(poly):
             ne = 0
@@ -159,6 +161,9 @@ def triangulate_face_shewchuk(face, vnp):
 
 def triangulate_face_mapbox_earcut(face, vnp):
     sf = np.array([], dtype=np.int64)
+    for ring in face:
+        if len(ring) < 3:  # -- if collapsed then ignore and return false
+            return ([], False)
     if (len(face) == 1) and (len(face[0]) == 3):
         return (np.array(face), True)
     for ring in face:
