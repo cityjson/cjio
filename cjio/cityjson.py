@@ -1659,8 +1659,10 @@ class CityJSON:
                 ):
                     for face in geom["boundaries"]:
                         re, b = geom_help.triangulate_face(face, vnp, sloppy)
-                        n, bb = geom_help.get_normal_newell(face)
                         if b:
+                            n, bb = geom_help.get_normal_newell(vnp[face[0]])
+                            if not bb:
+                                continue
                             for t in re:
                                 out.write(
                                     "facet normal %f %f %f\nouter loop\n"
@@ -1695,8 +1697,10 @@ class CityJSON:
                     for shell in geom["boundaries"]:
                         for i, face in enumerate(shell):
                             re, b = geom_help.triangulate_face(face, vnp, sloppy)
-                            n, bb = geom_help.get_normal_newell(face)
                             if b:
+                                n, bb = geom_help.get_normal_newell(vnp[face[0]])
+                                if not bb:
+                                    continue
                                 for t in re:
                                     out.write(
                                         "facet normal %f %f %f\nouter loop\n"
