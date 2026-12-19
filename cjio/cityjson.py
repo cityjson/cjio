@@ -538,7 +538,7 @@ class CityJSON:
                 and (centroid[1] < bbox[3])
             ):
                 re.add(coid)
-        return self.subset(lsIDs=re, exclude=exclude)
+        return self.subset(lsIDs=re, exclude=exclude, include_parents=True)
 
     def get_subset_radius(self, x, y, radius, exclude=False):
         re = set()
@@ -548,14 +548,14 @@ class CityJSON:
                 dist = ((centroid[0] - x) ** 2) + ((centroid[1] - y) ** 2)
                 if dist < radius**2:
                     re.add(coid)
-        return self.subset(lsIDs=re, exclude=exclude)
+        return self.subset(lsIDs=re, exclude=exclude, include_parents=True)
 
     def is_co_toplevel(self, co):
         return "parents" not in co
 
-    def subset(self, lsIDs, exclude=False):
+    def subset(self, lsIDs, exclude=False, include_parents=False):
         # -- copy selected CO to the j2
-        re = subset.select_co_ids(self.j, lsIDs)
+        re = subset.select_co_ids(self.j, lsIDs, include_parents=include_parents)
         # -- exclude
         if exclude:
             sallkeys = set(self.j["CityObjects"].keys())
@@ -572,6 +572,16 @@ class CityJSON:
         # -- select only the COs
         for each in re:
             cm2.j["CityObjects"][each] = copy.deepcopy(self.j["CityObjects"][each])
+        # -- keep hierarchy references only to CityObjects in the subset
+        selected_ids = set(cm2.j["CityObjects"].keys())
+        for co in cm2.j["CityObjects"].values():
+            for ref in ("parents", "children"):
+                if ref in co:
+                    co[ref] = [coid for coid in co[ref] if coid in selected_ids]
+                    if len(co[ref]) == 0:
+                        del co[ref]
+            if co["type"] == "CityObjectGroup" and "members" in co:
+                co["members"] = [coid for coid in co["members"] if coid in selected_ids]
         # -- geometry
         subset.process_geometry(self.j, cm2.j)
         # -- templates
