@@ -1092,14 +1092,23 @@ class CityJSON:
         # updates materials
         #############################
 
+        def get_imp_digits(cm):
+            transform = cm.j.get("transform")
+            if transform is None:
+                return 3
+            scale = transform["scale"][0]
+            if scale <= 0:
+                return 3
+            return math.ceil(abs(math.log(scale, 10)))
+
         # -- decompress current CM
-        imp_digits = math.ceil(abs(math.log(self.j["transform"]["scale"][0], 10)))
+        imp_digits = get_imp_digits(self)
         self.decompress()
 
         for cm in lsCMs:
             # -- decompress
-            if math.ceil(abs(math.log(cm.j["transform"]["scale"][0], 10))) > imp_digits:
-                imp_digits = math.ceil(abs(math.log(cm.j["transform"]["scale"][0], 10)))
+            if get_imp_digits(cm) > imp_digits:
+                imp_digits = get_imp_digits(cm)
             cm.decompress()
             offset = len(self.j["vertices"])
             self.j["vertices"] += cm.j["vertices"]
