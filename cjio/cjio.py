@@ -42,6 +42,30 @@ class PerCommandArgWantSubCmdHelp(click.Argument):
         )
 
 
+class MergeCommand(click.Command):
+    """
+    Command that stops parsing at the next command in the chain.
+
+    On Windows, the console-script launcher expands wildcards before Python
+    starts. This can pass several expanded file paths to ``merge`` instead of
+    one pattern. Split the arguments at the next known subcommand so all of
+    those paths are consumed as merge inputs.
+    """
+
+    def parse_args(self, ctx, args):
+        command_names = set(ctx.parent.command.commands) if ctx.parent else set()
+        split_index = len(args)
+        for i, arg in enumerate(args):
+            if arg in command_names:
+                split_index = i
+                break
+        merge_args = args[:split_index]
+        chained_args = args[split_index:]
+        super().parse_args(ctx, merge_args)
+        ctx.args = chained_args
+        return chained_args
+
+
 @click.group(chain=True)
 @click.version_option(
     version=cjio.__version__,
@@ -413,8 +437,8 @@ def validate_cmd():
     return processor
 
 
-@cli.command("merge")
-@click.argument("filepattern")
+@cli.command("merge", cls=MergeCommand)
+@click.argument("filepattern", nargs=-1)
 def merge_cmd(filepattern):
     """
     Merge the current CityJSON with other ones.
@@ -423,18 +447,22 @@ def merge_cmd(filepattern):
     Possible to give a wildcard but put it between quotes:
 
         $ cjio myfile.city.json merge '/home/elvis/temp/*.json' save merged.city.json
+
+    Multiple files or patterns can also be given:
+
+        $ cjio myfile.city.json merge one.city.json two.city.json save merged.city.json
     """
 
     def processor(cm):
         print_cmd_status("Merging files")
         lsCMs = []
-        g = glob.glob(filepattern)
-        for i in g:
-            try:
-                f = click.open_file(i, mode="r", encoding="utf-8-sig")
-                lsCMs.append(cityjson.reader(f))
-            except IOError as err:
-                raise click.ClickException('%s: "%s".' % (err, input))
+        for pattern in filepattern:
+            for i in glob.glob(pattern):
+                try:
+                    f = click.open_file(i, mode="r", encoding="utf-8-sig")
+                    lsCMs.append(cityjson.reader(f))
+                except IOError as err:
+                    raise click.ClickException('%s: "%s".' % (err, input))
         if len(lsCMs) == 0:
             print_cmd_info("WARNING: No files to merge.")
         else:
