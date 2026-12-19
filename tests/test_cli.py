@@ -1,3 +1,4 @@
+import json
 import os
 import os.path
 from click.testing import CliRunner
@@ -221,6 +222,45 @@ class TestCLI:
         assert os.path.exists(p_out)
 
         os.remove(p_out)
+
+    def test_merge_cli_multiple_files(self, tmp_path):
+        def write_model(name, city_object_id):
+            data = {
+                "type": "CityJSON",
+                "version": "2.0",
+                "transform": {
+                    "scale": [0.001, 0.001, 0.001],
+                    "translate": [0.0, 0.0, 0.0],
+                },
+                "CityObjects": {city_object_id: {"type": "Building"}},
+                "vertices": [],
+            }
+            path = tmp_path / name
+            with open(path, "w", encoding="utf-8") as f:
+                json.dump(data, f)
+            return str(path)
+
+        p_base = write_model("base.city.json", "b0")
+        p_one = write_model("one.city.json", "b1")
+        p_two = write_model("two.city.json", "b2")
+        p_out = tmp_path / "merged.city.json"
+        runner = CliRunner()
+        result = runner.invoke(
+            cjio.cli,
+            args=[
+                p_base,
+                "merge",
+                p_one,
+                p_two,
+                "save",
+                str(p_out),
+            ],
+        )
+
+        assert result.exit_code == 0, result.output
+        with open(p_out, "r", encoding="utf-8") as f:
+            merged = json.load(f)
+        assert set(merged["CityObjects"]) == {"b0", "b1", "b2"}
 
     def test_metadata_extended_remove_cli(
         self, sample_with_ext_metadata_input_path, data_output_dir
