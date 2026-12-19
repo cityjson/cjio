@@ -1,12 +1,13 @@
 """CityModel subset functions"""
 
 
-def select_co_ids(j, IDs):
+def select_co_ids(j, IDs, include_parents=False):
     IDs = list(IDs)
     re = set()
     for theid in IDs:
-        if theid in j["CityObjects"] and "parents" not in j["CityObjects"][theid]:
-            re.add(theid)
+        if theid in j["CityObjects"]:
+            if "parents" not in j["CityObjects"][theid] or include_parents:
+                re.add(theid)
 
     # deal with CityObjectGroup
     for each in j["CityObjects"]:
@@ -30,6 +31,16 @@ def select_co_ids(j, IDs):
         if "children" in j["CityObjects"][c]:
             for child in j["CityObjects"][c]["children"]:
                 children_list.append(child)
+    # -- include the ancestor chain so selected children do not get dropped
+    # -- and their hierarchy stays valid in the subset
+    if include_parents:
+        stack = list(re)
+        while len(stack) > 0:
+            theid = stack.pop()
+            for parent in j["CityObjects"].get(theid, {}).get("parents", []):
+                if parent in j["CityObjects"] and parent not in re:
+                    re.add(parent)
+                    stack.append(parent)
     return re
 
 
