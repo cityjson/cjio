@@ -42,9 +42,17 @@ def get_normal_newell(poly):
         ne = i + 1
         if ne == len(poly):
             ne = 0
-        n[0] += (poly[i][1] - poly[ne][1]) * (poly[i][2] + poly[ne][2])
-        n[1] += (poly[i][2] - poly[ne][2]) * (poly[i][0] + poly[ne][0])
-        n[2] += (poly[i][0] - poly[ne][0]) * (poly[i][1] + poly[ne][1])
+        # -- convert to float before multiplying: with int64 vertex arrays
+        # -- (e.g. compressed CityJSON), Newell products can overflow int64
+        x_i = float(poly[i][0])
+        y_i = float(poly[i][1])
+        z_i = float(poly[i][2])
+        x_ne = float(poly[ne][0])
+        y_ne = float(poly[ne][1])
+        z_ne = float(poly[ne][2])
+        n[0] += (y_i - y_ne) * (z_i + z_ne)
+        n[1] += (z_i - z_ne) * (x_i + x_ne)
+        n[2] += (x_i - x_ne) * (y_i + y_ne)
 
     if (n == np.array([0.0, 0.0, 0.0])).all():
         # print("one wrong")
