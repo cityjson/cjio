@@ -1536,7 +1536,11 @@ class CityJSON:
 
         Both the `.obj` and the optional `.mtl` files are returned as StringIO objects.
         """
-        imp_digits = math.ceil(abs(math.log(self.j["transform"]["scale"][0], 10)))
+        was_compressed = "transform" in self.j
+        if was_compressed:
+            imp_digits = math.ceil(abs(math.log(self.j["transform"]["scale"][0], 10)))
+        else:
+            imp_digits = 3
         ids = "." + str(imp_digits) + "f"
         self.decompress()
         out = StringIO()
@@ -1628,7 +1632,8 @@ class CityJSON:
                         for shell in geom["boundaries"]:
                             convert.faces_to_obj(shell, out, sloppy, vnp)
 
-        self.compress(imp_digits)
+        if was_compressed:
+            self.compress(imp_digits)
         if export_textures:
             return out, out_mtl
         return out

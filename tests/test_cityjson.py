@@ -184,6 +184,14 @@ class TestCityJSON:
         assert y == pytest.approx(y_d)
         assert z == pytest.approx(z_d)
 
+    def test_convert_to_obj_without_transform(self, rotterdam_subset):
+        cm = copy.deepcopy(rotterdam_subset)
+        cm.decompress()
+        obj = cm.export2obj(sloppy=True)
+        assert obj is not None
+        assert "v " in obj.getvalue()
+        assert "transform" not in cm.j
+
     def test_convert_to_stl(self, delft):
         cm = copy.deepcopy(delft)
         _ = cm.export2stl(sloppy=True)
