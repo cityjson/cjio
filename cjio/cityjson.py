@@ -1093,13 +1093,18 @@ class CityJSON:
         #############################
 
         # -- decompress current CM
-        imp_digits = math.ceil(abs(math.log(self.j["transform"]["scale"][0], 10)))
+        was_compressed = "transform" in self.j
+        imp_digits = 3
+        if was_compressed:
+            imp_digits = math.ceil(abs(math.log(self.j["transform"]["scale"][0], 10)))
         self.decompress()
 
         for cm in lsCMs:
             # -- decompress
-            if math.ceil(abs(math.log(cm.j["transform"]["scale"][0], 10))) > imp_digits:
-                imp_digits = math.ceil(abs(math.log(cm.j["transform"]["scale"][0], 10)))
+            if "transform" in cm.j:
+                digits = math.ceil(abs(math.log(cm.j["transform"]["scale"][0], 10)))
+                if digits > imp_digits:
+                    imp_digits = digits
             cm.decompress()
             offset = len(self.j["vertices"])
             self.j["vertices"] += cm.j["vertices"]
@@ -1228,7 +1233,8 @@ class CityJSON:
         self.remove_duplicate_vertices()
         self.remove_orphan_vertices()
         self.update_bbox()
-        self.compress(imp_digits)
+        if was_compressed:
+            self.compress(imp_digits)
         return True
 
     def upgrade_version_v06_v08(self):

@@ -214,6 +214,78 @@ class TestCityJSON:
                 for geom in cm.j["CityObjects"][coid]["geometry"]:
                     assert geom["lod"] == "1.3"
 
+    def _merge_model(self, cityobject_id, vertices, transform=None):
+        j = {
+            "type": "CityJSON",
+            "version": "2.0",
+            "CityObjects": {
+                cityobject_id: {
+                    "type": "Building",
+                    "geometry": [
+                        {
+                            "type": "MultiSurface",
+                            "lod": "1",
+                            "boundaries": [[[0, 1, 2]]],
+                        }
+                    ],
+                }
+            },
+            "vertices": copy.deepcopy(vertices),
+        }
+        if transform is not None:
+            j["transform"] = transform
+        return cityjson.CityJSON(j=j)
+
+    def test_merge_uncompressed_models(self):
+        cm1 = self._merge_model(
+            "b1", [[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]]
+        )
+        cm2 = self._merge_model(
+            "b2", [[10.0, 20.0, 5.0], [11.0, 20.0, 5.0], [10.0, 21.0, 5.0]]
+        )
+
+        assert cm1.merge([cm2])
+
+        assert "transform" not in cm1.j
+        assert set(cm1.j["CityObjects"]) == {"b1", "b2"}
+        assert [10.0, 20.0, 5.0] in cm1.j["vertices"]
+        assert len(cm1.j["vertices"]) == 6
+
+    def test_merge_uncompressed_base_with_compressed_input(self):
+        cm1 = self._merge_model(
+            "b1", [[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]]
+        )
+        cm2 = self._merge_model(
+            "b2",
+            [[10000, 20000, 5000], [11000, 20000, 5000], [10000, 21000, 5000]],
+            transform={
+                "scale": [0.001, 0.001, 0.001],
+                "translate": [10.0, 20.0, 0.0],
+            },
+        )
+
+        assert cm1.merge([cm2])
+
+        assert "transform" not in cm1.j
+        assert [20.0, 40.0, 5.0] in cm1.j["vertices"]
+
+    def test_merge_compressed_base_with_uncompressed_input(self):
+        cm1 = self._merge_model(
+            "b1",
+            [[0, 0, 0], [1000, 0, 0], [0, 1000, 0]],
+            transform={
+                "scale": [0.001, 0.001, 0.001],
+                "translate": [0.0, 0.0, 0.0],
+            },
+        )
+        cm2 = self._merge_model(
+            "b2", [[5.0, 5.0, 2.0], [6.0, 5.0, 2.0], [5.0, 6.0, 2.0]]
+        )
+
+        assert cm1.merge([cm2])
+
+        assert cm1.j["transform"]["scale"] == [0.001, 0.001, 0.001]
+
     def test_merge_materials(self, materials_two):
         """Testing #100
         Merging two files with materials. One has the member 'values', the other has the
