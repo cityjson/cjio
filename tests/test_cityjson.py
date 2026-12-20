@@ -206,6 +206,14 @@ class TestCityJSON:
 
             assert "CityObjects" in data
 
+    def test_get_info_long_without_transform(self, rotterdam_subset):
+        cm = copy.deepcopy(rotterdam_subset)
+        cm.decompress()
+        info = "\n".join(cm.get_info(long=True))
+        assert "vertices_total" in info
+        assert "transform/scale" not in info
+        assert "transform/translate" not in info
+
     def test_filter_lod(self, multi_lod):
         cm = multi_lod
         cm.filter_lod("1.3")
