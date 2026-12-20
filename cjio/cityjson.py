@@ -327,9 +327,13 @@ class CityJSON:
                 % (CITYJSON_VERSIONS_SUPPORTED[-1])
             )
             raise Exception(s)
-        val = cjvalpy.CJValidator(json.dumps(self.j))
-        # -- fetch extensions from the URLs given
-        js = []
+        if not MODULE_CJVAL_AVAILABLE:
+            raise ModuleNotFoundError(
+                "Module 'cjvalpy' is not available, please install it"
+            )
+        # cjvalpy expects the CityJSON document first, followed by the extension
+        # schemas.
+        js = [json.dumps(self.j)]
         if "extensions" in self.j:
             for ext in self.j["extensions"]:
                 # theurl = self.j["extensions"][ext]["url"]
@@ -343,10 +347,6 @@ class CityJSON:
                         % self.j["extensions"][ext]["url"]
                     )
                     raise exp
-        if not MODULE_CJVAL_AVAILABLE:
-            raise ModuleNotFoundError(
-                "Module 'cjvalpy' is not available, please install it"
-            )
         val = cjvalpy.CJValidator(js)
         val.validate()
         re = val.get_report()
