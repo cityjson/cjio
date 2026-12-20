@@ -1093,46 +1093,54 @@ class CityJSON:
         #############################
 
         # -- decompress current CM
-        imp_digits = math.ceil(abs(math.log(self.j["transform"]["scale"][0], 10)))
+        # A CityJSON file does not need to be compressed (it may have no
+        # "transform" member), in which case the default precision is kept.
+        imp_digits = 3
+        if "transform" in self.j:
+            imp_digits = math.ceil(
+                abs(math.log(self.j["transform"]["scale"][0], 10))
+            )
         self.decompress()
 
         for cm in lsCMs:
             # -- decompress
-            if math.ceil(abs(math.log(cm.j["transform"]["scale"][0], 10))) > imp_digits:
-                imp_digits = math.ceil(abs(math.log(cm.j["transform"]["scale"][0], 10)))
+            if "transform" in cm.j:
+                cm_digits = math.ceil(
+                    abs(math.log(cm.j["transform"]["scale"][0], 10))
+                )
+                if cm_digits > imp_digits:
+                    imp_digits = cm_digits
             cm.decompress()
             offset = len(self.j["vertices"])
             self.j["vertices"] += cm.j["vertices"]
             # -- add each CityObjects
             for theid in cm.j["CityObjects"]:
+                incoming = cm.j["CityObjects"][theid]
                 if theid in self.j["CityObjects"]:
+                    existing = self.j["CityObjects"][theid]
                     # -- merge attributes if not present (based on the property name only)
-                    if "attributes" in cm.j["CityObjects"][theid]:
-                        for a in cm.j["CityObjects"][theid]["attributes"]:
-                            if a not in self.j["CityObjects"][theid]["attributes"]:
-                                self.j["CityObjects"][theid]["attributes"][a] = cm.j[
-                                    "CityObjects"
-                                ][theid]["attributes"][a]
+                    if "attributes" in incoming:
+                        target_attributes = existing.setdefault("attributes", {})
+                        for a, value in incoming["attributes"].items():
+                            if a not in target_attributes:
+                                target_attributes[a] = copy.deepcopy(value)
                     # -- merge geoms if not present (based on LoD only)
-                    if "geometry" in self.j["CityObjects"][theid]:
-                        for g in cm.j["CityObjects"][theid]["geometry"]:
+                    if "geometry" in incoming:
+                        target_geometry = existing.setdefault("geometry", [])
+                        existing_lods = {str(g["lod"]) for g in target_geometry}
+                        for g in incoming["geometry"]:
                             thelod = str(g["lod"])
-                            b = False
-                            for g2 in self.j["CityObjects"][theid]["geometry"]:
-                                if g2["lod"] == thelod:
-                                    b = True
-                                    break
-                            if not b:
-                                self.j["CityObjects"][theid]["geometry"].append(g)
+                            if thelod not in existing_lods:
+                                new_geom = copy.deepcopy(g)
                                 update_geom_indices(
-                                    self.j["CityObjects"][theid]["geometry"][-1][
-                                        "boundaries"
-                                    ],
+                                    new_geom["boundaries"],
                                     offset,
                                 )
+                                target_geometry.append(new_geom)
+                                existing_lods.add(thelod)
                 else:
-                    # -- copy the CO
-                    self.j["CityObjects"][theid] = cm.j["CityObjects"][theid]
+                    # -- copy the CO (deep copy so that cm is left untouched)
+                    self.j["CityObjects"][theid] = copy.deepcopy(incoming)
                     if "geometry" in self.j["CityObjects"][theid]:
                         for g in self.j["CityObjects"][theid]["geometry"]:
                             update_geom_indices(g["boundaries"], offset)
