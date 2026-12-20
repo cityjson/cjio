@@ -232,3 +232,63 @@ class TestCityJSON:
             ]["default"]["value"]
             == 1
         )
+
+    def _merge_geometry_model(self, cityobject_id, vertices, geometry=None):
+        cityobject = {
+            "type": "Building",
+            "attributes": {"source": cityobject_id},
+        }
+        if geometry is not None:
+            cityobject["geometry"] = geometry
+        return cityjson.CityJSON(
+            j={
+                "type": "CityJSON",
+                "version": "2.0",
+                "CityObjects": {cityobject_id: cityobject},
+                "vertices": copy.deepcopy(vertices),
+                "transform": {
+                    "scale": [0.001, 0.001, 0.001],
+                    "translate": [0, 0, 0],
+                },
+            }
+        )
+
+    def test_merge_incoming_cityobject_without_geometry(self):
+        geometry = [
+            {
+                "type": "MultiSurface",
+                "lod": "1",
+                "boundaries": [[[0, 1, 2]]],
+            }
+        ]
+        cm1 = self._merge_geometry_model(
+            "building", [[0, 0, 0], [1000, 0, 0], [0, 1000, 0]], geometry
+        )
+        cm2 = self._merge_geometry_model(
+            "building", [[2000, 0, 0], [3000, 0, 0], [2000, 1000, 0]]
+        )
+
+        assert cm1.merge([cm2])
+        assert len(cm1.j["CityObjects"]["building"]["geometry"]) == 1
+
+    def test_merge_base_cityobject_without_geometry(self):
+        geometry = [
+            {
+                "type": "MultiSurface",
+                "lod": "1",
+                "boundaries": [[[0, 1, 2]]],
+            }
+        ]
+        cm1 = self._merge_geometry_model(
+            "building", [[0, 0, 0], [1000, 0, 0], [0, 1000, 0]]
+        )
+        cm2 = self._merge_geometry_model(
+            "building", [[2000, 0, 0], [3000, 0, 0], [2000, 1000, 0]], geometry
+        )
+
+        assert cm1.merge([cm2])
+        assert len(cm1.j["CityObjects"]["building"]["geometry"]) == 1
+        assert cm1.j["CityObjects"]["building"]["geometry"][0]["boundaries"] == [
+            [[0, 1, 2]]
+        ]
+        assert cm1.j["transform"]["translate"] == [2.0, 0.0, 0.0]
