@@ -1114,8 +1114,11 @@ class CityJSON:
                                     "CityObjects"
                                 ][theid]["attributes"][a]
                     # -- merge geoms if not present (based on LoD only)
-                    if "geometry" in self.j["CityObjects"][theid]:
-                        for g in cm.j["CityObjects"][theid]["geometry"]:
+                    incoming_geoms = cm.j["CityObjects"][theid].get("geometry", [])
+                    if incoming_geoms:
+                        if "geometry" not in self.j["CityObjects"][theid]:
+                            self.j["CityObjects"][theid]["geometry"] = []
+                        for g in incoming_geoms:
                             thelod = str(g["lod"])
                             b = False
                             for g2 in self.j["CityObjects"][theid]["geometry"]:
