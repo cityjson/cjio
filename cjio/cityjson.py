@@ -1490,7 +1490,8 @@ class CityJSON:
         j2["version"] = CITYJSON_VERSIONS_SUPPORTED[-1]
         j2["CityObjects"] = {}
         j2["vertices"] = []
-        j2["transform"] = self.j["transform"]
+        if "transform" in self.j:
+            j2["transform"] = self.j["transform"]
         if "metadata" in self.j:
             j2["metadata"] = self.j["metadata"]
         if "geometry-templates" in self.j:

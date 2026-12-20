@@ -206,6 +206,21 @@ class TestCityJSON:
 
             assert "CityObjects" in data
 
+    def test_convert_to_jsonl_without_transform(self, rotterdam_subset):
+        cm = copy.deepcopy(rotterdam_subset)
+        cm.decompress()
+        jsonl = cm.export2jsonl()
+        jsonl.seek(0)
+        lines = jsonl.readlines()
+        header = json.loads(lines[0])
+        feature = json.loads(lines[1])
+
+        assert "transform" not in cm.j
+        assert "transform" not in header
+        assert "CityObjects" in header
+        assert feature["type"] == "CityJSONFeature"
+        assert len(feature["CityObjects"]) == 1
+
     def test_filter_lod(self, multi_lod):
         cm = multi_lod
         cm.filter_lod("1.3")
