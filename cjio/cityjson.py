@@ -1819,6 +1819,20 @@ class CityJSON:
         self.update_bbox()
 
     def translate(self, minxyz: list = None):
+        if "transform" not in self.j:
+            if minxyz is None:
+                bbox = self.get_bbox()
+                offsets = [-bbox[0], -bbox[1], -bbox[2]]
+            else:
+                bbox = minxyz
+                offsets = list(minxyz[:3])
+            for v in self.j["vertices"]:
+                v[0] += offsets[0]
+                v[1] += offsets[1]
+                v[2] += offsets[2]
+            self.set_epsg(None)
+            self.update_bbox()
+            return bbox
         if minxyz is None:
             bbox = self.get_bbox()
             self.j["transform"]["translate"][0] -= bbox[0]

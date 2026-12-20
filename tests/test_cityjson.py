@@ -184,6 +184,35 @@ class TestCityJSON:
         assert y == pytest.approx(y_d)
         assert z == pytest.approx(z_d)
 
+    def test_translate_without_transform(self, rotterdam_subset):
+        cm = copy.deepcopy(rotterdam_subset)
+        cm.decompress()
+        old_bbox = cm.get_bbox()
+
+        returned = cm.translate()
+
+        assert returned == pytest.approx(old_bbox)
+        assert "transform" not in cm.j
+        assert cm.get_bbox()[0] == pytest.approx(0.0)
+        assert cm.get_bbox()[1] == pytest.approx(0.0)
+        assert cm.get_bbox()[2] == pytest.approx(0.0)
+        assert cm.get_bbox()[3] == pytest.approx(old_bbox[3] - old_bbox[0])
+        assert cm.get_bbox()[4] == pytest.approx(old_bbox[4] - old_bbox[1])
+        assert cm.get_bbox()[5] == pytest.approx(old_bbox[5] - old_bbox[2])
+
+    def test_translate_uncompressed_by_explicit_offset(self, rotterdam_subset):
+        cm = copy.deepcopy(rotterdam_subset)
+        cm.decompress()
+        old_bbox = cm.get_bbox()
+
+        returned = cm.translate([1.0, 2.0, 3.0])
+
+        assert returned == [1.0, 2.0, 3.0]
+        assert "transform" not in cm.j
+        assert cm.get_bbox()[0] == pytest.approx(old_bbox[0] + 1.0)
+        assert cm.get_bbox()[1] == pytest.approx(old_bbox[1] + 2.0)
+        assert cm.get_bbox()[2] == pytest.approx(old_bbox[2] + 3.0)
+
     def test_convert_to_stl(self, delft):
         cm = copy.deepcopy(delft)
         _ = cm.export2stl(sloppy=True)
