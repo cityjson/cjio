@@ -1619,6 +1619,21 @@ class CityJSON:
                     ):  # depth of geom['texture'] will be one more than for MultiSurface
                         for shell, tex in zip(geom["boundaries"], texture_values):
                             convert.faces_to_obj(shell, out, sloppy, vnp, tex, textures)
+                    elif (geom["type"] == "MultiSolid") or (
+                        geom["type"] == "CompositeSolid"
+                    ):
+                        for solid, solid_textures in zip(
+                            geom["boundaries"], texture_values
+                        ):
+                            for shell, shell_textures in zip(solid, solid_textures):
+                                convert.faces_to_obj(
+                                    shell,
+                                    out,
+                                    sloppy,
+                                    vnp,
+                                    shell_textures,
+                                    textures,
+                                )
                 else:
                     if (geom["type"] == "MultiSurface") or (
                         geom["type"] == "CompositeSurface"
@@ -1627,6 +1642,12 @@ class CityJSON:
                     elif geom["type"] == "Solid":
                         for shell in geom["boundaries"]:
                             convert.faces_to_obj(shell, out, sloppy, vnp)
+                    elif (geom["type"] == "MultiSolid") or (
+                        geom["type"] == "CompositeSolid"
+                    ):
+                        for solid in geom["boundaries"]:
+                            for shell in solid:
+                                convert.faces_to_obj(shell, out, sloppy, vnp)
 
         self.compress(imp_digits)
         if export_textures:
@@ -1652,81 +1673,61 @@ class CityJSON:
             each[1] -= miny
 
         # -- start with the CO
+        def write_stl_face(face):
+            re, b = geom_help.triangulate_face(face, vnp, sloppy)
+            if not b:
+                return
+            n, normal_valid = geom_help.get_normal_newell(vnp[face[0]])
+            if not normal_valid:
+                return
+            for t in re:
+                out.write("facet normal %f %f %f\nouter loop\n" % (n[0], n[1], n[2]))
+                out.write(
+                    "vertex %s %s %s\n"
+                    % (
+                        str(self.j["vertices"][t[0]][0]),
+                        str(self.j["vertices"][t[0]][1]),
+                        str(self.j["vertices"][t[0]][2]),
+                    )
+                )
+                out.write(
+                    "vertex %s %s %s\n"
+                    % (
+                        str(self.j["vertices"][t[1]][0]),
+                        str(self.j["vertices"][t[1]][1]),
+                        str(self.j["vertices"][t[1]][2]),
+                    )
+                )
+                out.write(
+                    "vertex %s %s %s\n"
+                    % (
+                        str(self.j["vertices"][t[2]][0]),
+                        str(self.j["vertices"][t[2]][1]),
+                        str(self.j["vertices"][t[2]][2]),
+                    )
+                )
+                out.write("endloop\nendfacet\n")
+
         for theid in self.j["CityObjects"]:
+            if "geometry" not in self.j["CityObjects"][theid]:
+                continue
             for geom in self.j["CityObjects"][theid]["geometry"]:
                 if (geom["type"] == "MultiSurface") or (
                     geom["type"] == "CompositeSurface"
                 ):
                     for face in geom["boundaries"]:
-                        re, b = geom_help.triangulate_face(face, vnp, sloppy)
-                        n, bb = geom_help.get_normal_newell(face)
-                        if b:
-                            for t in re:
-                                out.write(
-                                    "facet normal %f %f %f\nouter loop\n"
-                                    % (n[0], n[1], n[2])
-                                )
-                                out.write(
-                                    "vertex %s %s %s\n"
-                                    % (
-                                        str(self.j["vertices"][t[0]][0]),
-                                        str(self.j["vertices"][t[0]][1]),
-                                        str(self.j["vertices"][t[0]][2]),
-                                    )
-                                )
-                                out.write(
-                                    "vertex %s %s %s\n"
-                                    % (
-                                        str(self.j["vertices"][t[1]][0]),
-                                        str(self.j["vertices"][t[1]][1]),
-                                        str(self.j["vertices"][t[1]][2]),
-                                    )
-                                )
-                                out.write(
-                                    "vertex %s %s %s\n"
-                                    % (
-                                        str(self.j["vertices"][t[2]][0]),
-                                        str(self.j["vertices"][t[2]][1]),
-                                        str(self.j["vertices"][t[2]][2]),
-                                    )
-                                )
-                                out.write("endloop\nendfacet\n")
+                        write_stl_face(face)
                 elif geom["type"] == "Solid":
                     for shell in geom["boundaries"]:
-                        for i, face in enumerate(shell):
-                            re, b = geom_help.triangulate_face(face, vnp, sloppy)
-                            n, bb = geom_help.get_normal_newell(face)
-                            if b:
-                                for t in re:
-                                    out.write(
-                                        "facet normal %f %f %f\nouter loop\n"
-                                        % (n[0], n[1], n[2])
-                                    )
-                                    out.write(
-                                        "vertex %s %s %s\n"
-                                        % (
-                                            str(self.j["vertices"][t[0]][0]),
-                                            str(self.j["vertices"][t[0]][1]),
-                                            str(self.j["vertices"][t[0]][2]),
-                                        )
-                                    )
-                                    out.write(
-                                        "vertex %s %s %s\n"
-                                        % (
-                                            str(self.j["vertices"][t[1]][0]),
-                                            str(self.j["vertices"][t[1]][1]),
-                                            str(self.j["vertices"][t[1]][2]),
-                                        )
-                                    )
-                                    out.write(
-                                        "vertex %s %s %s\n"
-                                        % (
-                                            str(self.j["vertices"][t[2]][0]),
-                                            str(self.j["vertices"][t[2]][1]),
-                                            str(self.j["vertices"][t[2]][2]),
-                                        )
-                                    )
-                                    out.write("endloop\nendfacet\n")
+                        for face in shell:
+                            write_stl_face(face)
+                elif (geom["type"] == "MultiSolid") or (
+                    geom["type"] == "CompositeSolid"
+                ):
+                    for solid in geom["boundaries"]:
+                        for shell in solid:
+                            for face in shell:
+                                write_stl_face(face)
         out.write("endsolid")
         return out
 
