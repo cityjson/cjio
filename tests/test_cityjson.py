@@ -188,6 +188,34 @@ class TestCityJSON:
         cm = copy.deepcopy(delft)
         _ = cm.export2stl(sloppy=True)
 
+    def test_convert_to_stl_skips_cityobjects_without_geometry(self):
+        j = {
+            "type": "CityJSON",
+            "version": "2.0",
+            "CityObjects": {
+                "building": {
+                    "type": "Building",
+                    "children": ["building-part"],
+                },
+                "building-part": {
+                    "type": "BuildingPart",
+                    "parents": ["building"],
+                    "geometry": [
+                        {
+                            "type": "MultiSurface",
+                            "lod": "1",
+                            "boundaries": [[[0, 1, 2]]],
+                        }
+                    ],
+                },
+            },
+            "vertices": [[0, 0, 0], [1, 0, 0], [0, 1, 0]],
+        }
+        cm = cityjson.CityJSON(j=j)
+        stl = cm.export2stl(sloppy=False).getvalue()
+        assert "facet normal" in stl
+        assert stl.count("vertex ") == 3
+
     def test_triangulate(self, materials):
         cm = materials
         cm.triangulate(sloppy=False)

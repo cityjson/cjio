@@ -1653,6 +1653,8 @@ class CityJSON:
 
         # -- start with the CO
         for theid in self.j["CityObjects"]:
+            if "geometry" not in self.j["CityObjects"][theid]:
+                continue
             for geom in self.j["CityObjects"][theid]["geometry"]:
                 if (geom["type"] == "MultiSurface") or (
                     geom["type"] == "CompositeSurface"
