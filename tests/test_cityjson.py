@@ -5,6 +5,7 @@ import copy
 from cjio import cityjson
 from math import isclose
 import json
+import os
 
 
 class TestCityJSON:
@@ -187,6 +188,70 @@ class TestCityJSON:
     def test_convert_to_stl(self, delft):
         cm = copy.deepcopy(delft)
         _ = cm.export2stl(sloppy=True)
+
+    def test_export_stl_normal_uses_vertex_coordinates(self):
+        raw = {
+            "type": "CityJSON",
+            "version": "1.1",
+            "CityObjects": {
+                "building": {
+                    "type": "Building",
+                    "geometry": [
+                        {
+                            "type": "MultiSurface",
+                            "lod": "1",
+                            "boundaries": [[[0, 1, 2]]],
+                        }
+                    ],
+                }
+            },
+            "vertices": [[0, 0, 0], [1, 0, 0], [0, 1, 0]],
+            "transform": {
+                "scale": [0.001, 0.001, 0.001],
+                "translate": [0.0, 0.0, 0.0],
+            },
+        }
+        cm = cityjson.CityJSON(j=raw)
+
+        stl = cm.export2stl(sloppy=True).getvalue()
+
+        assert "facet normal 0.000000 0.000000 1.000000" in stl
+
+    @pytest.mark.parametrize("geometry_type", ["MultiSolid", "CompositeSolid"])
+    def test_export_solids_to_obj_and_stl(self, data_dir, geometry_type):
+        path = os.path.join(data_dir, "dummy", "composite_solid_with_material.json")
+        with open(path, "r") as f:
+            raw = json.load(f)
+        raw["CityObjects"]["onebuilding"]["geometry"][0]["type"] = geometry_type
+        cm = cityjson.CityJSON(j=raw)
+
+        obj = cm.export2obj(sloppy=True).getvalue()
+        stl = cm.export2stl(sloppy=True).getvalue()
+
+        # Two cubes with six quad faces each, triangulated into 24 triangles.
+        assert obj.count("\nf ") == 24
+        assert stl.count("facet normal") == 24
+
+    def test_export_composite_solid_with_textures_to_obj(self, data_dir):
+        path = os.path.join(data_dir, "dummy", "composite_solid_with_material.json")
+        with open(path, "r") as f:
+            raw = json.load(f)
+        raw["appearance"] = {
+            "textures": [
+                {"type": "PNG", "image": f"texture{index}.png"} for index in range(11)
+            ],
+            "vertices-texture": [[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]] * 3,
+        }
+        cm = cityjson.CityJSON(j=raw)
+
+        obj, mtl = cm.export2obj(sloppy=True, mtl_fname="model.mtl")
+        obj_text = obj.getvalue()
+
+        assert "mtllib model.mtl\n" in obj_text
+        assert "usemtl texture0\n" in obj_text
+        assert obj_text.count("\nf ") == 24
+        assert "/" in obj_text.split("\nf ", 1)[1]
+        assert "newmtl texture0\n" in mtl.getvalue()
 
     def test_triangulate(self, materials):
         cm = materials
