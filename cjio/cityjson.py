@@ -641,7 +641,7 @@ class CityJSON:
                 cj_dir = os.path.dirname(self.path)
                 url = re.match(r"http[s]?://|www\.", p)
                 if url:
-                    return url
+                    return os.path.dirname(p)
                 else:
                     texture_dir = os.path.dirname(p)
                     if len(texture_dir) == 0:

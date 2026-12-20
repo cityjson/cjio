@@ -55,6 +55,7 @@ def test_update_textures_url(rotterdam_subset):
     for t in r.j["appearance"]["textures"]:
         dirs.append(os.path.dirname(t["image"]))
     assert all(p == npath for p in dirs)
+    assert r.get_textures_location() == npath
 
 
 def test_update_textures_none(dummy_noappearance):
