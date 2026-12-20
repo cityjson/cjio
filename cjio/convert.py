@@ -123,6 +123,27 @@ def to_glb(cm, do_triangulate=True):
     glb = BytesIO()
     try:
         if len(cm.j["CityObjects"]) == 0:
+            # Return a minimal but valid GLB (glTF 2.0 JSON chunk only, no buffers)
+            gltf_json = {
+                "asset": {
+                    "copyright": "Open data",
+                    "generator": "Generated using cjio's glTF exporter",
+                    "version": "2.0",
+                },
+                "scenes": [{}],
+                "scene": 0,
+            }
+            chunk_0 = json.dumps(gltf_json).encode("utf-8")
+            offset, padding = byte_offset(len(chunk_0), 4)
+            chunk_0 += b" " * padding
+            length = 12 + 8 + len(chunk_0)
+            glb.write(b"glTF")
+            glb.write((2).to_bytes(4, byteorder="little", signed=False))
+            glb.write(length.to_bytes(4, byteorder="little", signed=False))
+            glb.write(len(chunk_0).to_bytes(4, byteorder="little", signed=False))
+            glb.write(b"JSON")
+            glb.write(chunk_0)
+            assert length == glb.tell()
             return glb
     except KeyError:
         raise TypeError("Not a CityJSON")
