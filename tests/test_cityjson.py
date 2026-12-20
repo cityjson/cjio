@@ -188,6 +188,58 @@ class TestCityJSON:
         cm = copy.deepcopy(delft)
         _ = cm.export2stl(sloppy=True)
 
+    def test_add_cityjsonfeature_with_textured_geometryless_parent(self):
+        cm = cityjson.CityJSON(
+            j={
+                "type": "CityJSON",
+                "version": "2.0",
+                "CityObjects": {},
+                "vertices": [],
+                "appearance": {
+                    "textures": [{"image": "base.png"}],
+                    "vertices-texture": [[0, 0]],
+                },
+            }
+        )
+        feature = {
+            "type": "CityJSONFeature",
+            "id": "building",
+            "CityObjects": {
+                "building": {
+                    "type": "Building",
+                    "children": ["building-part"],
+                },
+                "building-part": {
+                    "type": "BuildingPart",
+                    "parents": ["building"],
+                    "geometry": [
+                        {
+                            "type": "MultiSurface",
+                            "lod": "1",
+                            "boundaries": [[[0, 1, 2]]],
+                            "texture": {
+                                "default": {"values": [[0, 0, 1, 2]]}
+                            },
+                        }
+                    ],
+                },
+            },
+            "vertices": [[0, 0, 0], [1, 0, 0], [0, 1, 0]],
+            "appearance": {
+                "textures": [{"image": "feature.png"}],
+                "vertices-texture": [[0, 0], [1, 1]],
+            },
+        }
+
+        cm.add_cityjsonfeature(feature)
+
+        assert len(cm.j["appearance"]["textures"]) == 2
+        assert len(cm.j["appearance"]["vertices-texture"]) == 3
+        values = cm.j["CityObjects"]["building-part"]["geometry"][0]["texture"][
+            "default"
+        ]["values"]
+        assert values == [[1, 1, 2, 3]]
+
     def test_triangulate(self, materials):
         cm = materials
         cm.triangulate(sloppy=False)

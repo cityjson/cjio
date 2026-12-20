@@ -1067,7 +1067,7 @@ class CityJSON:
                 self.j["appearance"]["textures"].append(t)
             # -- update the "texture" in each Geometry
             for theid in j["CityObjects"]:
-                for g in self.j["CityObjects"][theid]["geometry"]:
+                for g in self.j["CityObjects"][theid].get("geometry", []):
                     if "texture" in g:
                         for m in g["texture"]:
                             if "values" in g["texture"][m]:
