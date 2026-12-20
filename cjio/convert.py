@@ -29,6 +29,53 @@ def byte_offset(x, byte_boundary):
     return (res, padding)
 
 
+def _shift_boundary_indices(boundaries, offset):
+    """Add offset to every vertex index in a nested geometry boundaries array."""
+    if isinstance(boundaries, list):
+        return [_shift_boundary_indices(item, offset) for item in boundaries]
+    return boundaries + offset
+
+
+def _resolve_geometry_instance(cm, geom, vertexlist):
+    """Resolve a GeometryInstance into a regular geometry with transformed vertices.
+
+    Returns a ``(geometry, vertexlist)`` tuple, where the returned geometry's
+    boundaries reference newly appended vertices in the returned vertexlist.
+    Returns None if the instance cannot be resolved.
+    """
+    templates = cm.j.get("geometry-templates")
+    if not templates:
+        print("Skipping GeometryInstance: no geometry-templates in CityJSON")
+        return None
+    try:
+        template = templates["templates"][geom["template"]]
+        template_type = template["type"]
+        if template_type not in ("Solid", "MultiSurface", "CompositeSurface"):
+            print(
+                f"Skipping GeometryInstance with unsupported template type {template_type}"
+            )
+            return None
+        anchor = np.asarray(vertexlist[geom["boundaries"][0]], dtype=float)
+        matrix = np.asarray(geom["transformationMatrix"], dtype=float).reshape(4, 4)
+        template_vertices = np.asarray(templates["vertices-templates"], dtype=float)
+    except (KeyError, IndexError, TypeError, ValueError):
+        print("Skipping invalid GeometryInstance")
+        return None
+
+    homogeneous = np.hstack(
+        (template_vertices, np.ones((len(template_vertices), 1), dtype=float))
+    )
+    transformed = (homogeneous @ matrix.T)[:, :3] + anchor
+
+    offset = len(vertexlist)
+    vertexlist = np.vstack((vertexlist, transformed))
+    resolved_geom = {
+        "type": template_type,
+        "boundaries": _shift_boundary_indices(template["boundaries"], offset),
+    }
+    return resolved_geom, vertexlist
+
+
 def to_b3dm(cm, glb):
     """Convert a CityJSON to batched 3d model"""
     # glb is a buffered I/O, as the output of to_gltf()
@@ -230,6 +277,11 @@ def to_glb(cm, do_triangulate=True):
 
             if do_triangulate:
                 for geom in cm.j["CityObjects"][theid]["geometry"]:
+                    if geom["type"] == "GeometryInstance":
+                        resolved = _resolve_geometry_instance(cm, geom, vertexlist)
+                        if resolved is None:
+                            continue
+                        geom, vertexlist = resolved
                     normals_per_vertex = {i: [] for i in range(len(vertexlist))}
                     poscount = poscount + 1
                     if geom["type"] == "Solid":
@@ -298,6 +350,11 @@ def to_glb(cm, do_triangulate=True):
                 # If the caller says it's triangulate, then we trust that it's
                 # triangulated.
                 for geom in cm.j["CityObjects"][theid]["geometry"]:
+                    if geom["type"] == "GeometryInstance":
+                        resolved = _resolve_geometry_instance(cm, geom, vertexlist)
+                        if resolved is None:
+                            continue
+                        geom, vertexlist = resolved
                     normals_per_vertex = {i: [] for i in range(len(vertexlist))}
                     poscount = poscount + 1
                     if geom["type"] == "Solid":
@@ -351,6 +408,8 @@ def to_glb(cm, do_triangulate=True):
             # single list. Each consecutive set of three vertices defines a
             # single triangle primitive.
             flatgeom = flatten(forimax)
+            if not flatgeom or not normals_per_geom:
+                continue
             # Same for the normal-vertex lists
             normals_np = np.concatenate(normals_per_geom)
             if len(normals_np) != len(flatgeom):
