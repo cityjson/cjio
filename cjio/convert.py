@@ -144,7 +144,17 @@ def to_glb(cm, do_triangulate=True):
     matid = 0
     material_ids = []
 
-    vertexlist = np.array(cm.j["vertices"])
+    # Keep vertex coordinates local to the model and put the world-space
+    # translation on the root node.  glTF stores POSITION accessors as
+    # 32-bit floats, so writing large world coordinates directly (for example
+    # projected CRS coordinates in metres) quantizes away small details.
+    raw_vertices = np.asarray(cm.j["vertices"], dtype=np.float64)
+    if len(raw_vertices) == 0:
+        origin = np.zeros(3, dtype=np.float64)
+        vertexlist = raw_vertices.reshape((0, 3))
+    else:
+        origin = (raw_vertices.min(axis=0) + raw_vertices.max(axis=0)) / 2.0
+        vertexlist = raw_vertices - origin
 
     # gltf uses a right-handed coordinate system.
     # glTF defines +Y as up, +Z as forward, and -X as right, thus the front of a glTF
@@ -152,6 +162,8 @@ def to_glb(cm, do_triangulate=True):
     # The root node of the scene contains the y-up to z-up transformation matrix,
     # which is needed for inherently z-up data.
     # See https://github.com/CesiumGS/3d-tiles/tree/main/specification#y-up-to-z-up
+    # The translation column of the matrix is the rotated model origin
+    # (x, z, -y), so that the root node restores the original world position.
     name = (
         cm.j.get("metadata", "citymodel").get("identifier", "citymodel")
         if "metadata" in cm.j
@@ -159,7 +171,24 @@ def to_glb(cm, do_triangulate=True):
     )
     nodes.append(
         {
-            "matrix": [1, 0, 0, 0, 0, 0, -1, 0, 0, 1, 0, 0, 0, 0, 0, 1],
+            "matrix": [
+                1,
+                0,
+                0,
+                0,
+                0,
+                0,
+                -1,
+                0,
+                0,
+                1,
+                0,
+                0,
+                float(origin[0]),
+                float(origin[2]),
+                float(-origin[1]),
+                1,
+            ],
             "children": [],
             "name": name,
         }
