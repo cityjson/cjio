@@ -497,18 +497,10 @@ class CityJSON:
 
         If there is one in metadata, it will be returned. Otherwise, the filename will.
         """
-        if "metadata" in self.j:
-            if "identifier" in self.j["metadata"]:
-                cm_id = self.j["metadata"]["identifier"]
-        if cm_id:
-            template = "{cm_id} ({file_id})"
-        else:
-            template = "{file_id}"
-        if "metadata" in self.j:
-            if "identifier" in self.j["metadata"]:
-                return template.format(
-                    cm_id=cm_id, file_id=self.j["metadata"]["identifier"]
-                )
+        if "metadata" in self.j and "identifier" in self.j["metadata"]:
+            cm_id = self.j["metadata"]["identifier"]
+            if cm_id:
+                return cm_id
         if self.path:
             return os.path.basename(self.path)
         return "unknown"
