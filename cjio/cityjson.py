@@ -429,28 +429,31 @@ class CityJSON:
         for co in self.j["CityObjects"]:
             if addifmissing or "geographicalExtent" in self.j["CityObjects"][co]:
                 vs = []
+                if "geometry" not in self.j["CityObjects"][co]:
+                    continue
+                for g in self.j["CityObjects"][co]["geometry"]:
+                    recusionvisit(g["boundaries"], vs)
+                if len(vs) == 0:
+                    continue
                 bbox = [9e9, 9e9, 9e9, -9e9, -9e9, -9e9]
-                if "geometry" in self.j["CityObjects"][co]:
-                    for g in self.j["CityObjects"][co]["geometry"]:
-                        recusionvisit(g["boundaries"], vs)
-                        for each in vs:
-                            v = self.j["vertices"][each]
-                            for i in range(3):
-                                if v[i] < bbox[i]:
-                                    bbox[i] = v[i]
-                            for i in range(3):
-                                if v[i] > bbox[i + 3]:
-                                    bbox[i + 3] = v[i]
-                        if "transform" in self.j:
-                            for i in range(3):
-                                bbox[i] = (
-                                    bbox[i] * self.j["transform"]["scale"][i]
-                                ) + self.j["transform"]["translate"][i]
-                            for i in range(3):
-                                bbox[i + 3] = (
-                                    bbox[i + 3] * self.j["transform"]["scale"][i]
-                                ) + self.j["transform"]["translate"][i]
-                        self.j["CityObjects"][co]["geographicalExtent"] = bbox
+                for each in vs:
+                    v = self.j["vertices"][each]
+                    for i in range(3):
+                        if v[i] < bbox[i]:
+                            bbox[i] = v[i]
+                    for i in range(3):
+                        if v[i] > bbox[i + 3]:
+                            bbox[i + 3] = v[i]
+                if "transform" in self.j:
+                    for i in range(3):
+                        bbox[i] = (
+                            bbox[i] * self.j["transform"]["scale"][i]
+                        ) + self.j["transform"]["translate"][i]
+                    for i in range(3):
+                        bbox[i + 3] = (
+                            bbox[i + 3] * self.j["transform"]["scale"][i]
+                        ) + self.j["transform"]["translate"][i]
+                self.j["CityObjects"][co]["geographicalExtent"] = bbox
 
     def get_centroid(self, coid):
         def recusionvisit(a, vs):
