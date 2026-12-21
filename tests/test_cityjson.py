@@ -232,3 +232,48 @@ class TestCityJSON:
             ]["default"]["value"]
             == 1
         )
+
+
+def test_update_bbox_each_cityobjects_applies_transform_once_for_multiple_geometries():
+    cm = cityjson.CityJSON(
+        j={
+            "type": "CityJSON",
+            "version": "2.0",
+            "transform": {
+                "scale": [0.001, 0.001, 0.001],
+                "translate": [100000.0, 200000.0, 5.0],
+            },
+            "CityObjects": {
+                "b": {
+                    "type": "Building",
+                    "geometry": [
+                        {
+                            "type": "MultiSurface",
+                            "lod": "1",
+                            "boundaries": [[[0, 1, 2]]],
+                        },
+                        {
+                            "type": "MultiSurface",
+                            "lod": "2",
+                            "boundaries": [[[2, 3, 1]]],
+                        },
+                    ],
+                }
+            },
+            "vertices": [
+                [1000, 2000, 3000],
+                [2000, 2000, 3000],
+                [1000, 4000, 6000],
+                [2000, 4000, 6000],
+            ],
+        }
+    )
+    cm.update_bbox_each_cityobjects(addifmissing=True)
+    assert cm.j["CityObjects"]["b"]["geographicalExtent"] == [
+        100001.0,
+        200002.0,
+        8.0,
+        100002.0,
+        200004.0,
+        11.0,
+    ]
