@@ -232,3 +232,21 @@ class TestCityJSON:
             ]["default"]["value"]
             == 1
         )
+
+
+def test_get_identifier_without_metadata_does_not_crash():
+    cm = cityjson.CityJSON()
+    assert cm.get_identifier() == "unknown"
+
+
+def test_get_identifier_returns_metadata_identifier():
+    cm = cityjson.CityJSON(
+        j={
+            "type": "CityJSON",
+            "version": "2.0",
+            "metadata": {"identifier": "delft-3dbag"},
+            "CityObjects": {},
+            "vertices": [],
+        }
+    )
+    assert cm.get_identifier() == "delft-3dbag"
